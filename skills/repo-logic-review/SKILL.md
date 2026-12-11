@@ -1,11 +1,11 @@
 ---
 name: repo-logic-review
-description: Logik-Bug-Review des kompletten Repositorys mit vielen Agents – erst das ganze Repo anschauen, dann 10 Reviewer-Agents nacheinander (immer nur 1 gleichzeitig) gezielt nach P0- und P1-Logikfehlern suchen lassen, Duplikate zusammenführen und jeden Fund (f01, f02, …) von je 3 unabhängigen Agents validieren lassen. Alle Arbeitsdateien und der Abschlussbericht liegen im Repo unter .claude/logic-review/. Verwende diesen Skill immer, wenn der Nutzer ein Code-Review auf Logikfehler, Bugs, Fehlverhalten oder Korrektheit für das ganze Repo, Projekt oder die ganze Codebase möchte – auch wenn er nur „Logic Bugs“, „P0/P1 Bugs“, „Bug-Review vom Repo“, „finde Fehler im Code“ oder „check mal das Repo auf Bugs“ schreibt. Nicht für Security-Audits und nicht für ein Review nur des aktuellen Diffs, Branches oder Pull Requests.
+description: Logik-Bug-Review des kompletten Repositorys mit vielen Agents – erst das ganze Repo anschauen, dann 10 Reviewer-Agents nacheinander (immer nur 1 gleichzeitig) gezielt nach P0-, P1- und P2-Logikfehlern suchen lassen, Duplikate zusammenführen und jeden Fund (f01, f02, …) von je 3 unabhängigen Agents validieren lassen. Alle Arbeitsdateien und der Abschlussbericht liegen im Repo unter .claude/logic-review/. Verwende diesen Skill immer, wenn der Nutzer ein Code-Review auf Logikfehler, Bugs, Fehlverhalten oder Korrektheit für das ganze Repo, Projekt oder die ganze Codebase möchte – auch wenn er nur „Logic Bugs“, „P0/P1/P2 Bugs“, „Bug-Review vom Repo“, „finde Fehler im Code“ oder „check mal das Repo auf Bugs“ schreibt. Nicht für Security-Audits und nicht für ein Review nur des aktuellen Diffs, Branches oder Pull Requests.
 ---
 
 # Repo Logic Review
 
-Ziel: echte, schwerwiegende Logikfehler (P0/P1) im ganzen Repository finden – mit möglichst wenig Fehlalarmen und ohne Duplikate. Qualität vor Menge: Ein Bericht mit zwei sicheren Funden ist mehr wert als einer mit fünfzehn Vermutungen.
+Ziel: echte Logikfehler (P0, P1 und P2) im ganzen Repository finden – mit möglichst wenig Fehlalarmen und ohne Duplikate. Qualität vor Menge: Ein Bericht mit zwei sicheren Funden ist mehr wert als einer mit fünfzehn Vermutungen.
 
 ## Ablauf im Überblick
 
@@ -23,7 +23,7 @@ Ziel: echte, schwerwiegende Logikfehler (P0/P1) im ganzen Repository finden – 
 
 1. **Alles im Repo unter `.claude/`.** Jede Datei, die du oder ein Agent anlegt – Notizen, Zwischenstände, Repro-Skripte, Bericht – liegt unter `RUN`. Nichts nach `/tmp`, ins Scratchpad oder ins Home-Verzeichnis. Projektdateien werden nicht verändert, nichts wird committet, kein Branch, kein PR. Das ist ein Review; ob und wie gefixt wird, entscheidet der Nutzer danach.
 2. **Immer nur ein Reviewer gleichzeitig.** Die 10 Reviewer laufen nacheinander: einen starten, auf sein Ergebnis warten, Funde einsortieren, dann den nächsten. Nie mehrere Agent-Aufrufe in derselben Nachricht, nie einen weiteren Agent starten, solange einer läuft. Das schont Ressourcen und sorgt dafür, dass jeder Reviewer die Funde seiner Vorgänger kennt – so entstehen Duplikate gar nicht erst.
-3. **Nur P0 und P1.** Alles darunter wird weder gemeldet noch validiert noch berichtet.
+3. **Nur P0, P1 und P2.** Alles darunter (P3) wird weder gemeldet noch validiert noch berichtet. P2 ist kein Sammelbecken für Vermutungen: Auch ein P2 braucht einen konkreten Auslöser und eine konkrete falsche Auswirkung.
 4. **Keine Duplikate.** Jeder Fehler erscheint genau einmal im Register und im Bericht (Regeln unten).
 5. **Nur Logikfehler.** Gesucht ist funktionale Korrektheit: Der Code tut etwas anderes, als er soll. Reine Sicherheitslücken (Injection, XSS, Auth-Bypass usw.) gehören in ein Security-Audit, nicht hierher.
 
@@ -43,8 +43,15 @@ Ziel: echte, schwerwiegende Logikfehler (P0/P1) im ganzen Repository finden – 
 - Race Condition mit realer Auswirkung
 - Absturz bei einem häufigen Randfall
 
+**P2 – mittel** (echter Logikfehler mit konkretem Auslöser, aber begrenztem Schaden):
+- Nebenfunktion verhält sich falsch, die Kernfunktion bleibt intakt
+- wichtige Funktion verhält sich in einem seltenen, aber realistischen Randfall falsch (z. B. Schaltjahr, sehr lange Eingabe, ungewöhnliche, aber gültige Konfiguration)
+- falsches Ergebnis, das sichtbar ist und sich ohne bleibenden Schaden korrigieren lässt (Workaround vorhanden, kein Datenverlust)
+- falsche oder irreführende Meldung bzw. Statusanzeige, die den Nutzer zu einer falschen Handlung verleitet
+- Absturz in einem seltenen Randfall oder in einer Nebenfunktion
+
 **Nicht melden:**
-- P2/P3: seltene oder exotische Eingaben, nur Log- oder Meldungstexte falsch, kosmetische Fehler
+- P3: konstruierte Eingaben, die praktisch nie vorkommen; nur Log- oder Meldungstexte falsch, ohne Folgen; kosmetische Fehler
 - Stil, Naming, Refactoring-Wünsche, Performance (außer sie führt zu Timeout oder Ausfall), fehlende Tests, Doku
 - reine Security-Themen
 - Hypothetisches ohne konkreten Auslöser („könnte theoretisch …“)
@@ -135,11 +142,11 @@ Bei einem neuen Fund: nächste freie ID (`f01`, `f02`, … zweistellig, fortlauf
 | f01 | P1 | Rabatt wird doppelt abgezogen | src/cart/total.ts:88 | r01, r05 | offen |
 ```
 
-Vorfilter: Ist ein Kandidat offensichtlich kein P0/P1 oder offensichtlich kein Logikfehler (Stil, reine Performance, reine Security), registriere ihn nicht, sondern notiere ihn mit Grund „Vorfilter“ in `RUN/rejected.md`. Im Zweifel registrieren und validieren lassen.
+Vorfilter: Ist ein Kandidat offensichtlich kein P0/P1/P2 oder offensichtlich kein Logikfehler (Stil, reine Performance, reine Security), registriere ihn nicht, sondern notiere ihn mit Grund „Vorfilter“ in `RUN/rejected.md`. Im Zweifel registrieren und validieren lassen.
 
 ## Phase 3 – Validierung, 3 Agents pro Fund
 
-Erst wenn alle 10 Reviewer fertig sind – so wird nichts doppelt validiert. Reihenfolge: P0 vor P1, innerhalb davon nach ID.
+Erst wenn alle 10 Reviewer fertig sind – so wird nichts doppelt validiert. Reihenfolge: P0 vor P1 vor P2, innerhalb davon nach ID.
 
 Pro Fund:
 1. **Drei Validatoren in einer Nachricht starten** (V1, V2, V3), Vorlage unten, jeweils mit eigenem Schwerpunkt. Daneben läuft kein anderer Agent. Validatoren bekommen nur `findings/fNN.md` und die Repo-Map – nie die Ergebnisse der anderen Validatoren.
@@ -153,22 +160,23 @@ Pro Fund:
 - **Schwere** aus den Stimmen aller drei, wobei `WIDERLEGT` und `UNKLAR` als `NIEDRIGER` zählen:
   - mindestens 2 Stimmen P0 → **P0**
   - sonst mindestens 2 Stimmen P0 oder P1 → **P1**
-  - sonst **herabgestuft** → fliegt raus (unter P1)
+  - sonst mindestens 2 Stimmen P0, P1 oder P2 → **P2**
+  - sonst **herabgestuft** → fliegt raus (unter P2)
 - **2:1 mit Gegenbeweis:** Nennt der widersprechende Validator unter `GEGENBEWEIS` eine konkrete Stelle (z. B. einen Guard), prüfe genau diese Stelle selbst. Hält der Gegenbeweis, ist der Fund verworfen.
 - Zeigt die Validierung, dass zwei Funde dieselbe Ursache haben, führe sie zusammen: die niedrigere ID bleibt, die andere bekommt den Status „Duplikat von fXX“.
 
-Status im Register: `bestätigt P0 (3/3)`, `bestätigt P1 (2/3)`, `verworfen`, `herabgestuft`, `Duplikat von fXX`.
+Status im Register: `bestätigt P0 (3/3)`, `bestätigt P1 (2/3)`, `bestätigt P2 (2/3)`, `verworfen`, `herabgestuft`, `Duplikat von fXX`.
 
 ## Phase 4 – Bericht
 
-`RUN/REPORT.md` – nur bestätigte P0/P1-Funde, jeder genau einmal:
+`RUN/REPORT.md` – nur bestätigte P0/P1/P2-Funde, jeder genau einmal, sortiert nach Schwere (P0, dann P1, dann P2) und innerhalb davon nach ID:
 
 ```
 # Logic Review – <Repo-Name>
 Run <run-id> · Commit <hash> · <Datum>
 
 ## Zusammenfassung
-Reviewer: 10 · Kandidaten: X · nach Duplikat-Abgleich: Y · bestätigt: Z (P0: a, P1: b) · verworfen/herabgestuft: c
+Reviewer: 10 · Kandidaten: X · nach Duplikat-Abgleich: Y · bestätigt: Z (P0: a, P1: b, P2: c) · verworfen/herabgestuft: d
 
 | ID | Schwere | Titel | Ort | Stimmen |
 |---|---|---|---|---|
@@ -197,7 +205,7 @@ Im Chat: kurze Zusammenfassung mit den Zahlen, die Tabelle der bestätigten Fund
 
 ```
 Du bist Reviewer {NN} von 10 in einem Logik-Bug-Review des Repositorys {REPO}.
-Ziel: echte Logikfehler mit Schweregrad P0 oder P1 finden – nichts anderes.
+Ziel: echte Logikfehler mit Schweregrad P0, P1 oder P2 finden – nichts anderes. Arbeite zuerst die kritischen Flüsse ab (P0/P1), melde aber auch jeden sauber belegten P2.
 
 Kontext
 - Repo-Überblick: {RUN}/00-repo-map.md – lies ihn zuerst.
@@ -209,7 +217,8 @@ Du darfst Code außerhalb des Scopes lesen, um Aufrufer, Guards und Datenflüsse
 Schweregrade
 - P0: Datenverlust/-korruption; Kernfunktion falsch oder ausgefallen; Absturz/Hänger im Hauptpfad; falsche Beträge, Mengen oder Berechtigungsentscheidungen; irreversible Fehlaktion – jeweils bei normaler Nutzung.
 - P1: wichtige Funktion falsch in einem häufigen Randfall; inkonsistenter Zustand nach Teilfehler; verschluckte Fehler mit stillen Falschergebnissen; Race Condition mit realer Auswirkung; Absturz bei häufigem Randfall.
-Nicht melden: P2/P3, Stil, Refactoring, Performance ohne Ausfall, fehlende Tests, Doku, reine Security-Themen, Hypothetisches ohne konkreten Auslöser, Vendored/Generated/Build-Code.
+- P2: echter Logikfehler mit begrenztem Schaden – Nebenfunktion falsch; wichtige Funktion falsch in einem seltenen, aber realistischen Randfall; sichtbares Falschergebnis ohne bleibenden Schaden (korrigierbar, Workaround vorhanden); irreführende Meldung/Statusanzeige, die zu einer falschen Handlung verleitet; Absturz in seltenem Randfall oder in einer Nebenfunktion.
+Nicht melden: P3 (konstruierte Eingaben, die praktisch nie vorkommen; kosmetisch; nur Logs ohne Folgen), Stil, Refactoring, Performance ohne Ausfall, fehlende Tests, Doku, reine Security-Themen, Hypothetisches ohne konkreten Auslöser, Vendored/Generated/Build-Code.
 
 Bereits bekannte Funde – NICHT erneut melden, auch nicht anders formuliert oder von einer anderen Aufrufstelle aus:
 {BEKANNT}
@@ -226,7 +235,7 @@ Regeln
 Ausgabe
 1. Schreibe {RUN}/reviewers/r{NN}.md mit einem Abschnitt pro Kandidat:
    ## K<n> – <Titel>
-   - Schwere: P0 | P1
+   - Schwere: P0 | P1 | P2
    - Ort: `pfad:zeile[-zeile]` (Funktion/Methode)
    - Fehler: was der Code tut vs. was er tun müsste
    - Auslöser: konkrete Eingabe/Abfolge und Einstiegspunkt
@@ -235,7 +244,7 @@ Ausgabe
    - Fix-Idee: 1–2 Sätze
    Am Ende ein Abschnitt „Geprüft ohne Fund“ mit Stichpunkten, welche Bereiche du durchgesehen hast.
 2. Deine letzte Antwort ist NUR die Kurzliste, eine Zeile pro Kandidat:
-   K<n> | P0/P1 | pfad:zeile | Titel
+   K<n> | P0/P1/P2 | pfad:zeile | Titel
    oder genau: KEINE FUNDE
 ```
 
@@ -244,7 +253,7 @@ Ausgabe
 Schwerpunkte für `{WINKEL}`:
 - **V1 – Code-Pfad:** Verfolge den Code beim genannten Auslöser Schritt für Schritt – Werte, Typen, Kontrollfluss, Semantik der verwendeten Bibliotheksfunktionen. Tut er wirklich das Behauptete?
 - **V2 – Erreichbarkeit:** Kann der Auslöser über echte Einstiegspunkte (API, UI, CLI, Jobs, Events, öffentliche Library-API) überhaupt eintreten? Prüfe alle Aufrufer, vorgelagerte Validierung, Typen, DB-Constraints und Konfiguration.
-- **V3 – Absicht & Schwere:** Ist das Verhalten beabsichtigt oder dokumentiert (Tests, Doku, Kommentare, `git log`/`git blame`)? Ist die Auswirkung wirklich P0/P1? Wenn mit wenig Aufwand und ohne Seiteneffekte möglich (keine echten Datenbanken, Dienste oder Netzwerk), reproduziere mit einem minimalen Skript oder Test unter `{RUN}/repro/` und halte die echte Ausgabe fest.
+- **V3 – Absicht & Schwere:** Ist das Verhalten beabsichtigt oder dokumentiert (Tests, Doku, Kommentare, `git log`/`git blame`)? Ist die Auswirkung wirklich P0, P1 oder P2 – und welche Stufe genau? Wenn mit wenig Aufwand und ohne Seiteneffekte möglich (keine echten Datenbanken, Dienste oder Netzwerk), reproduziere mit einem minimalen Skript oder Test unter `{RUN}/repro/` und halte die echte Ausgabe fest.
 
 ```
 Du bist Validator V{K} für Fund {FID} aus einem Logik-Bug-Review des Repositorys {REPO}.
@@ -262,7 +271,8 @@ Prüfe trotzdem den ganzen Fund, bevor du urteilst.
 Schweregrade
 - P0: Datenverlust/-korruption; Kernfunktion falsch oder ausgefallen; Absturz/Hänger im Hauptpfad; falsche Beträge, Mengen oder Berechtigungsentscheidungen; irreversible Fehlaktion – jeweils bei normaler Nutzung.
 - P1: wichtige Funktion falsch in einem häufigen Randfall; inkonsistenter Zustand nach Teilfehler; verschluckte Fehler mit stillen Falschergebnissen; Race Condition mit realer Auswirkung; Absturz bei häufigem Randfall.
-- NIEDRIGER: alles darunter (selten, exotische Eingaben, kosmetisch, nur Logs).
+- P2: echter Logikfehler mit begrenztem Schaden – Nebenfunktion falsch; wichtige Funktion falsch in einem seltenen, aber realistischen Randfall; sichtbares Falschergebnis ohne bleibenden Schaden (korrigierbar, Workaround vorhanden); irreführende Meldung/Statusanzeige, die zu einer falschen Handlung verleitet; Absturz in seltenem Randfall oder in einer Nebenfunktion.
+- NIEDRIGER: alles darunter (konstruierte Eingaben, die praktisch nie vorkommen; kosmetisch; nur Logs ohne Folgen).
 
 Regeln
 - Ändere keine Projektdateien, committe nichts, keine Installationen, kein Netzwerk.
@@ -272,11 +282,11 @@ Ausgabe
 1. Schreibe {RUN}/validation/{FID}-v{K}.md: Verdikt, Schwere, Begründung Schritt für Schritt mit pfad:zeile, ggf. Gegenbeweis, ggf. Repro mit echter Ausgabe.
 2. Deine letzte Antwort sind NUR diese vier Zeilen:
    VERDIKT: BESTÄTIGT | WIDERLEGT | UNKLAR
-   SCHWERE: P0 | P1 | NIEDRIGER
+   SCHWERE: P0 | P1 | P2 | NIEDRIGER
    GEGENBEWEIS: <pfad:zeile> oder -
    KURZ: <ein Satz>
 ```
 
 ## Aufwand
 
-10 Reviewer + 3 × Anzahl der Funde nach Duplikat-Abgleich. Bei 8 Funden sind das 34 Agents. Sag dem Nutzer am Anfang kurz, dass der Lauf eine Weile dauert, und halte ihn nach jedem Reviewer mit einer Zeile auf dem Laufenden (z. B. „r04 fertig: 2 neue Funde, 1 Duplikat“).
+10 Reviewer + 3 × Anzahl der Funde nach Duplikat-Abgleich. Bei 8 Funden sind das 34 Agents. Mit P2 kommen meist deutlich mehr Funde zusammen als nur mit P0/P1 – entsprechend mehr Validatoren. Sag dem Nutzer am Anfang kurz, dass der Lauf eine Weile dauert, und halte ihn nach jedem Reviewer mit einer Zeile auf dem Laufenden (z. B. „r04 fertig: 2 neue Funde, 1 Duplikat“).

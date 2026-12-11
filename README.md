@@ -1,6 +1,6 @@
 # cc-logic
 
-Skill für Claude Code, der ein komplettes Repository nach Logikfehlern mit Schweregrad P0 und P1 durchsucht.
+Skill für Claude Code, der ein komplettes Repository nach Logikfehlern mit Schweregrad P0, P1 und P2 durchsucht.
 
 ## Ablauf
 
@@ -8,7 +8,7 @@ Skill für Claude Code, der ein komplettes Repository nach Logikfehlern mit Schw
 2. 10 Agents suchen nacheinander nach Logikfehlern, jeder mit eigenem Schwerpunkt. Es läuft immer nur einer gleichzeitig.
 3. Doppelte Meldungen werden zusammengeführt. Jeder Fehler bekommt genau eine ID (`f01`, `f02`, …).
 4. Jeder Fund wird von 3 unabhängigen Agents geprüft und ist ab 2 von 3 Stimmen bestätigt.
-5. Der Bericht enthält nur bestätigte P0/P1-Funde.
+5. Der Bericht enthält nur bestätigte P0/P1/P2-Funde.
 
 Alle Dateien landen im untersuchten Repo unter `.claude/logic-review/<zeitstempel>/`. Projektdateien werden nicht verändert, und es wird nichts committet.
 
